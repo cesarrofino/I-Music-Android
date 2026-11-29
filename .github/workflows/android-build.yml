@@ -1,0 +1,64 @@
+name: Compilar I-Musica Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'I-Music-Android.zip'
+      - '.github/workflows/android-build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Obter ficheiros do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Extrair ZIP do Projeto
+        run: |
+          if [ -f "I-Music-Android.zip" ]; then
+            echo "A descompactar I-Music-Android.zip..."
+            unzip -o I-Music-Android.zip -d extracted_project
+          else
+            echo "Erro: I-Music-Android.zip nao encontrado!"
+            exit 1
+          fi
+
+      - name: Garantir gradlew e Compilar APK
+        run: |
+          # Encontrar a pasta raiz do projeto Gradle (onde esta o settings.gradle ou settings.gradle.kts)
+          ROOT_PROJECT_DIR=$(find extracted_project -name "settings.gradle.kts" -o -name "settings.gradle" | head -n 1 | xargs dirname)
+          
+          if [ -z "$ROOT_PROJECT_DIR" ]; then
+            echo "Erro: Pasta raiz do projeto Gradle nao encontrada."
+            exit 1
+          fi
+          
+          cd "$ROOT_PROJECT_DIR"
+          echo "Diretorio raiz do projeto: $(pwd)"
+          
+          # Se o gradlew nao existir, geramos o wrapper na raiz do projeto
+          if [ ! -f "gradlew" ]; then
+            echo "gradlew nao encontrado. A gerar wrapper do Gradle na raiz..."
+            gradle wrapper
+          fi
+          
+          chmod +x gradlew
+          
+          echo "A compilar o APK (assembleDebug)..."
+          ./gradlew assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: |
+            **/build/outputs/apk/debug/*.apk
+            **/app/build/outputs/apk/debug/*.apk
